@@ -36,10 +36,20 @@ An "almost" faithful reproduction of the iconic Matrix "code rain" built with va
 
 ## Tech Stack
 - **Three.js** (r170+) - 3D rendering library
-- **Vite** (8+) - Frontend tooling and development server
+- **@huggingface/transformers** (v4+) - Client-side monocular depth estimation (`onnx-community/depth-anything-v2-small`, WebGPU `fp16` with WASM `q8` fallback)
+- **Vite** (8+) - Frontend tooling and development server (ES module workers)
 - **Vanilla JS** - Core logic implemented without frameworks like React or Vue
 - **Target:** Most modern desktop and mobile browsers (Chrome, Firefox, Safari)
-- **Deployment:** Static build suitable for GitHub Pages or Cloudflare Pages
+- **Deployment:** Static build suitable for GitHub Pages or Cloudflare Pages (ORT WASM is gzipped to 6.3 MB and decompressed on the fly to stay well under Cloudflare's 25 MiB limit)
+
+## Key Features
+- **True 3D Depth-Layered Image Rain:** Encodes portraits into staggered upright `InstancedMesh` depth slices in a single draw call instead of a flat 2D curtain.
+- **Instant Default Load:** All 6 built-in server images (`neo`, `morpheus`, `smith`, `smith2`, `trinity`, `matrix`) ship with pre-computed grayscale depth maps in `src/assets/depth/` (~132 KB total).
+- **Local Folder Support:** Pick any local folder of images in **Settings** (capped at 20 images, 10 MB per image), run Depth Anything V2 Small off the main thread in a Web Worker, and cache results in IndexedDB.
+- **Settings Modal & Pure Rain Mode:** Toggle images off completely for pure, fast Matrix rain; toggle between 3D depth slices and fast 2D planes; tune **Depth Strength** and **Depth Layers** live; view Desktop, Mobile, and Gamepad controls.
+- **Compute-Saving Pause:** Automatically cancels `requestAnimationFrame` while **Settings** is open or depth processing is running.
+- **Always-Vertical Orientation:** Images use yaw-only billboarding so falling characters stay perfectly vertical with the world rain regardless of camera pitch.
+- **Controls:** First-person WASD + mouse-look, mobile touch joysticks, and W3C Gamepad API (Xbox / PlayStation).
 
 ## Milestones
 - [x] **Milestone 1:** CanvasTexture 2D rain on a flat plane 
@@ -76,22 +86,36 @@ The application follows a standard game loop architecture: Initialization first,
 graph TD
     subgraph Initialization [1. Initialization Phase]
         M[main.js] -->|Calls| SFC[setupFPSCamera]
+        M -->|Calls| SGC[setupGamepadControls]
+        M -->|Calls| SSM[setupSettingsModal]
+        M -->|Calls| IL[createImageLibrary]
+        M -->|Calls| DP[createDepthProcessor]
         M -->|Calls| SR[setupRain3D]
         SR -->|Calls| CGA[createGlyphAtlas]
         SR -->|Creates| T[Trail Instances]
     end
 
-    subgraph GameLoop [2. Render / Update Loop]
-        A[animate in main.js] -->|Calls| UFC[updateFPSCamera]
+    subgraph DepthPipeline [2. Optional Local Depth Pipeline]
+        SSM -->|Process Folder| DP
+        DP -->|Spawns| DW[depth-worker.js]
+        DW -->|Decompresses| WASM[ort-wasm.gz]
+        DW -->|Caches to| IDB[depth-cache.js / IndexedDB]
+    end
+
+    subgraph GameLoop [3. Render / Update Loop]
+        A[animate in main.js] -->|Paused if Settings/Processing| UFC[updateFPSCamera]
+        A -->|Calls| UGP[updateGamepad]
         A -->|Calls| UR[updateRain]
-        A -->|Occasionally Calls| spawnRandomImage
-        spawnRandomImage -->|Calls| SIR[setupImageRain]
+        A -->|If images enabled| spawnRandomImage
+        spawnRandomImage -->|Next entry| IL
+        spawnRandomImage -->|Creates| SIR[setupImageRain]
         A -->|Calls| ImageUpdate[imageObj.update]
         UR -->|Calls| TU[Trail.update]
         UR -->|Calls| GCI[getCharIndex]
     end
 
     Initialization --> GameLoop
+    DepthPipeline -.->|Live DataTexture| SIR
 ```
 
 ---
@@ -122,18 +146,25 @@ This is the most complex file in the project. It handles the GPU instantiation a
 
 ---
 
-### 3. The Image Spawner (Ghost Images): `src/rain/image-rain.js`
+### 3. The Image Spawner & 3D Depth Pipeline
 
-This module is responsible for rendering recognizable images entirely out of falling Matrix rain particles.
-
-*   **`setupImageRain(scene, options)`**: 
-    *   **What it does**: Takes an image URL, analyzes its pixel data on a hidden 2D canvas, and builds a dedicated `THREE.InstancedMesh` where each instance represents a pixel/character of the image. It uses a custom shader that maps the image's original colors to the matrix characters, applying brightness, contrast boosts, and an organic fade-in effect.
-    *   **What it returns**: Returns the `mesh` object (to be placed in the world), an `update(deltaTime)` function (to animate the rain falling down the image), and a `dispose` function to free up WebGL memory when the image is culled.
-*   **Dynamic Spawning (in `main.js`)**: The main animation loop occasionally triggers `spawnRandomImage()`. This function picks a random image from an array (Neo, Morpheus, Trinity, etc.), calculates a clear position ahead of the camera, and spawns the image mesh. It also manages Frustum Culling to cleanly destroy image instances once they fall behind the camera.
+*   **`src/rain/image-rain.js` — `setupImageRain(scene, options)`**: Renders an image inside a single `THREE.InstancedMesh` of up to 24 staggered depth slices (1 draw call). The fragment shader discards pixels outside each slice's depth band early for speed, applies organic edge dissipation, and keeps characters upright. Supports bundled `depthUrl` textures, cached `THREE.DataTexture` maps, and instant fallback to a 1-slice 2D plane.
+*   **`src/rain/image-library.js` — `createImageLibrary()`**: Manages the shuffle bag for either the 6 pre-processed server images or a user-selected local folder (`<input type="file" webkitdirectory>`). Enforces limits of 20 images and 10 MB per file, and revokes old blob URLs when switching sources.
+*   **`src/depth/depth-processor.js` — `createDepthProcessor()`**: Resizes source images to max 512px, dispatches jobs to the Web Worker, handles cancellation/clearing, and caches GPU `THREE.RedFormat` `DataTexture` handles.
+*   **`src/depth/depth-worker.js`**: Runs `onnx-community/depth-anything-v2-small` off the main thread (WebGPU `fp16` preferred, WASM `q8` fallback). Fetches `public/wasm/ort-wasm-simd-threaded.asyncify.wasm.gz` (6.3 MB) and decompresses it on the fly with `DecompressionStream('gzip')` (checking gzip magic bytes so auto-decompressing hosts stay safe).
+*   **`src/depth/depth-cache.js`**: Stores and loads normalized grayscale `Uint8Array` depth maps in IndexedDB so local images are only processed once.
+*   **`scripts/generate_depth_maps.py`**: One-time offline script using `depth-anything/Depth-Anything-V2-Small-hf` to pre-generate the 6 compact grayscale PNG depth maps under `src/assets/depth/`.
+*   **Dynamic Spawning (in `main.js`)**: Spawns images upright (yaw-only `lookAt`) so falling characters stay aligned vertically with the world rain, pauses `requestAnimationFrame` when **Settings** is open or depth processing runs, and uses frustum culling to dispose out-of-view meshes.
 
 ---
 
 ### 4. Support Functions
+
+#### `src/utils/settings-modal.js`
+Wires the **Settings** modal: pure Matrix rain toggle (hide images), local folder picker/reset, depth pre-processing progress bar with cancel/clear, 2D/3D projection toggle, live Depth Strength and Depth Layers sliders, and the moved Desktop/Mobile/Gamepad controls. Also handles the **Settings** link inside the slimmed-down **About** modal.
+
+#### `src/utils/gamepad-controls.js`
+Polls the W3C Gamepad API inside `main.js` for Xbox and PlayStation controllers (analog flight/look, boost/slow, and action toggles) with radial deadzones and zero per-frame allocations.
 
 #### `src/utils/fps-camera.js`
 Handles the First Person movement (zero-gravity flying).
