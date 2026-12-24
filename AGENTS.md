@@ -34,7 +34,7 @@ Milestone 4: Display an image encoded in a dense shower of code rain — COMPLET
 - ES Modules (import/export), no CommonJS
 - JSDoc comments on every exported function
 - Prefer typed arrays (Float32Array, Uint8Array) for bulk data
-- No external dependencies beyond Three.js
+- No external dependencies beyond Three.js and `@huggingface/transformers` (for client-side depth estimation)
 
 # DO
 - Use rules from .antigravity/rules folder. Prompt if new requirement is not compatible with a rule. I can change the rule if needed.

@@ -116,6 +116,138 @@ canvas {
   text-shadow: 0 0 5px #0F0;
 }
 
+.help-modal-close:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.help-modal-slim {
+  max-width: 340px;
+}
+
+.settings-modal-content {
+  max-width: 480px;
+  max-height: 86vh;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.settings-modal-content .help-modal-title {
+  text-align: center;
+  margin-bottom: 1rem;
+}
+
+.settings-section {
+  border-top: 1px solid rgba(0, 255, 0, 0.35);
+  padding: 0.9rem 0;
+}
+
+.settings-heading {
+  margin: 0 0 0.45rem;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #fff;
+}
+
+.settings-status {
+  margin: 0 0 0.7rem !important;
+  font-size: 0.85rem;
+  color: rgba(0, 255, 0, 0.9);
+}
+
+.settings-hint {
+  margin: -0.35rem 0 0.7rem !important;
+  font-size: 0.75rem;
+  color: rgba(200, 255, 200, 0.65);
+}
+
+.settings-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.settings-toggle-label input[type="checkbox"] {
+  accent-color: #0F0;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.settings-btn {
+  padding: 7px 12px;
+  font-size: 0.82rem;
+}
+
+.depth-progress-wrap {
+  margin-top: 0.75rem;
+}
+
+.depth-progress-bar {
+  width: 100%;
+  height: 8px;
+  border: 1px solid #0F0;
+  background: rgba(0, 255, 0, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.depth-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: #0F0;
+  box-shadow: 0 0 8px #0F0;
+  transition: width 0.15s ease;
+}
+
+.depth-progress-text {
+  margin: 0.4rem 0 0 !important;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.settings-sliders {
+  margin-top: 0.85rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.settings-slider-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  margin-top: 0.25rem;
+}
+
+.settings-slider {
+  width: 100%;
+  accent-color: #0F0;
+  cursor: pointer;
+}
+
+.settings-help {
+  margin: 0 0 0.55rem !important;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: rgba(220, 255, 220, 0.9);
+}
+
+#settings-modal-close {
+  display: block;
+  margin: 0.8rem auto 0;
+}
+
 /* Mobile Controls */
 #joystick-base {
   position: fixed;

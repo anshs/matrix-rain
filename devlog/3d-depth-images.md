@@ -1,16 +1,22 @@
 # 3D Depth Images: Breaking Out of the Flat Curtain
 
-Right now my Matrix image rain renders Neo, Morpheus, Trinity, and Smith as flat glowing curtains floating in 3D space. Head-on the illusion holds up, but the moment I fly sideways or toggle god mode the spoon bends and it clearly looks like a poster.
+Right now my Matrix image rain renders Neo, Morpheus, Trinity, and Smith as flat glowing curtains floating in 3D space. Head-on the illusion holds up, but flying sideways or switching to god mode bends the spoon and gives the flat plane away.
 
-I asked AI to research the best open source way to extract depth maps from 2D images and turn them into actual 3D falling code, while sticking to the rules in `AGENTS.md`.
+I researched open source monocular depth estimation with AI and picked **Depth Anything V2 Small** (~25M parameters, Apache 2.0 license). To support custom local image folders right in the browser, I relaxed the Three.js-only rule in `AGENTS.md` and installed `@huggingface/transformers` (v4.3.2).
 
-The clear winner for lightweight, sharp monocular depth estimation is **Depth Anything V2 Small** (~25M parameters, Apache 2.0 license). **Depth Anything V3 Small** is newer and adds multi-view and camera pose features at a similar ~24.7M parameter footprint, though for single static images V2 Small is more battle-tested in ONNX ecosystems. If I pre-generate depth maps offline instead of running a model in the browser, model size stops mattering and I can even evaluate heavier models like **MoGe-2** (MIT) or Depth Anything V2 Large (non-commercial CC-BY-NC-4.0).
+To keep the render loop locked near 60 FPS, I split client-side depth processing into focused modules:
 
-There are two ways to run the depth extraction:
+- `src/depth/depth-worker.js` runs Depth Anything V2 Small inside an ES module Web Worker, preferring WebGPU (`fp16`) and falling back to WASM (`q8`). Each output map is min-max normalized to `0..255`.
+- `src/depth/depth-cache.js` persists depth maps in IndexedDB so local images are only processed once.
+- `src/depth/depth-processor.js` resizes images to at most 512px before inference, tracks progress and cancellation, and caches `THREE.RedFormat` `DataTexture` handles.
+- `src/rain/image-library.js` defaults to the built-in server images and switches to any user-chosen local folder, enforcing a limit of 20 images and 10 MB per image.
 
-- **Offline script in `scripts/` (fits all rules):** Just like `scripts/download_glyphs.py`, run Python once to generate tiny grayscale PNG depth maps for the 6 images in `src/assets/images/`. Zero new npm packages, zero 25 to 95 MB download for visitors, instant load on every browser.
-- **In-browser via Transformers.js (breaks a rule):** Only needed if users will upload custom images or use a webcam. Runs `onnx-community/depth-anything-v2-small` (~26 MB q8 WASM, ~47 MB fp16 WebGPU) in a Web Worker, but requires adding `@huggingface/transformers`, which conflicts with the Three.js-only dependency rule in `AGENTS.md`.
+My first test still showed flat default images because nothing had pre-processed them yet. I added `scripts/generate_depth_maps.py` to generate compact grayscale depth PNGs into `src/assets/depth/` (~132 KB total for all 6 images). Now Neo, Morpheus, Trinity, and Smith load straight into 3D with zero waiting. I also fixed a startup race where images spawning before IndexedDB hydrated stayed flat, and switched spawning from full `lookAt(camera.position)` to yaw-only so every portrait stays perfectly vertical to the falling rain.
 
-For rendering the depth map in `src/rain/image-rain.js`, layered depth slices using a single `InstancedMesh` stand out as the best fit for the Matrix rain look. Each slice holds upright characters at a specific Z band, keeping the glyphs sharp without rubbery stretching when flying past them. Vertex displacement and GPU-driven point clouds are also options if I want a more continuous or volumetric silhouette.
+For rendering, `src/rain/image-rain.js` uses **layered depth slices** inside one `InstancedMesh` (1 draw call), with a toggle in Settings (`src/utils/settings-modal.js`) to drop back to fast 2D planes when desired. I also slimmed down the About modal, added a direct link to Settings there, and moved the Desktop, Mobile, and Gamepad controls into Settings.
 
-Next up is deciding between offline depth generation vs in-browser inference, and picking the 3D rendering style before touching any shaders.
+To beat Cloudflare Pages' 25 MiB per-file limit, I gzipped the 26 MB `ort-wasm-simd-threaded.asyncify.wasm` runtime into `public/wasm/ort-wasm-simd-threaded.asyncify.wasm.gz` (6.3 MB), stripped the raw `.wasm` from `dist/assets/` via a small Vite plugin, and decompress it on the fly inside the worker using `DecompressionStream('gzip')` (checking gzip magic bytes first so auto-decompressing servers stay safe).
+
+I also added two performance controls: closing the render loop cleanly via `cancelAnimationFrame` whenever Settings is open or depth processing is running (saving CPU/GPU compute and keeping timestamps consistent on resume), plus a toggle in Settings to disable images completely for fast, pure Matrix rain.
+
+The final production build passed cleanly.

@@ -15,26 +15,86 @@
   <script type="module" src="/src/main.js"></script>
 
   <footer class="footer"
-    title="Desktop: Press 'H' to toggle distractions. Press 'F' for full screen. | Mobile: Long Press to toggle distractions. Double Tap for full screen. | Gamepad: Left stick fly, right stick look, triggers/A/B up & down.">
+    title="Click Settings for controls, local image folders, and 3D depth processing.">
     Created by <a href="https://anshulsharma.org/" target="_blank" rel="noopener noreferrer">Anshul</a> | <a
       href="https://anshulsharma.org/posts/matrix-rain/" target="_blank" rel="noopener noreferrer"
-      id="devlog-link-footer">Devlog</a> | <a href="#" id="help-toggle">About [?]</a>
+      id="devlog-link-footer">Devlog</a> | <a href="#" id="settings-toggle">Settings</a> | <a href="#"
+      id="help-toggle">About [?]</a>
   </footer>
 
-  <!-- Help Modal -->
+  <!-- Slim About Modal -->
   <div id="help-modal" class="help-modal hidden">
-    <div class="help-modal-content">
+    <div class="help-modal-content help-modal-slim">
       <h2 class="help-modal-title">Matrix Rain</h2>
-      <p>The iconic "code rain" from the Matrix.</p>
-      <p><b>Desktop:</b> Click to look around. Use WASD to fly. Press "H" to toggle HUD. Press "F" for full screen.</p>
-      <p><b>Mobile:</b> Drag left side to fly, swipe right side to look. Long Press to toggle HUD. Double Tap for full
-        screen.</p>
-      <p><b>Gamepad (Xbox / PlayStation):</b> Left stick or D-pad to fly, right stick to look, RT/R2 or A/Cross up,
-        LT/L2 or B/Circle down. RB/R1 boost, LB/L1 slow. Y/Triangle HUD, X/Square full screen, View/Share god mode,
-        Menu/Options help.</p>
+      <p>The iconic falling code from the Matrix, rebuilt in 3D with Three.js and Depth Anything V2.</p>
+      <p>Open <a href="#" id="about-settings-link">Settings</a> for image folders, 2D/3D mode, and controls.</p>
       <p><a href="https://anshulsharma.org/posts/matrix-rain/" target="_blank" rel="noopener noreferrer"
           id="devlog-link-modal">Read the Devlog</a></p>
       <button id="help-modal-close" class="help-modal-close">Got it [ESC]</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="help-modal hidden">
+    <div class="help-modal-content settings-modal-content">
+      <h2 class="help-modal-title">Settings</h2>
+
+      <section class="settings-section">
+        <h3 class="settings-heading">Image Folder</h3>
+        <label class="settings-toggle-label" for="images-enabled-toggle">
+          <input id="images-enabled-toggle" type="checkbox" checked />
+          <span>Show images in rain (uncheck for pure Matrix rain)</span>
+        </label>
+        <p id="source-status" class="settings-status">Server defaults (6 images)</p>
+        <p class="settings-hint">Local folders: up to 20 images, 10 MB max per image.</p>
+        <input id="folder-input" type="file" webkitdirectory directory multiple accept="image/*" hidden />
+        <div class="settings-row">
+          <button id="folder-pick-btn" class="help-modal-close settings-btn" type="button">Choose Folder...</button>
+          <button id="folder-reset-btn" class="help-modal-close settings-btn" type="button" disabled>Use Defaults</button>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3 class="settings-heading">3D Depth Projection</h3>
+        <label class="settings-toggle-label" for="depth-enabled-toggle">
+          <input id="depth-enabled-toggle" type="checkbox" checked />
+          <span>Enable 3D depth (uncheck for faster 2D planes)</span>
+        </label>
+        <p id="depth-status" class="settings-status">3D depth ready: 6/6 bundled</p>
+        <div class="settings-row">
+          <button id="depth-process-btn" class="help-modal-close settings-btn" type="button">Process Depth Maps</button>
+          <button id="depth-cancel-btn" class="help-modal-close settings-btn hidden" type="button">Cancel</button>
+          <button id="depth-clear-btn" class="help-modal-close settings-btn" type="button">Clear Cache</button>
+        </div>
+        <div id="depth-progress-wrap" class="depth-progress-wrap hidden">
+          <div class="depth-progress-bar">
+            <div id="depth-progress-fill" class="depth-progress-fill"></div>
+          </div>
+          <p id="depth-progress-text" class="depth-progress-text">Preparing model...</p>
+        </div>
+        <div class="settings-sliders">
+          <label class="settings-slider-label" for="depth-strength-slider">
+            <span>Depth Strength</span>
+            <span id="depth-strength-value">18</span>
+          </label>
+          <input id="depth-strength-slider" class="settings-slider" type="range" min="0" max="40" step="1" value="18" />
+
+          <label class="settings-slider-label" for="depth-slices-slider">
+            <span>Depth Layers</span>
+            <span id="depth-slices-value">14</span>
+          </label>
+          <input id="depth-slices-slider" class="settings-slider" type="range" min="4" max="24" step="1" value="14" />
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3 class="settings-heading">Controls</h3>
+        <p class="settings-help"><b>Desktop:</b> Click to look around. WASD to fly, Space/Shift up/down. H hides HUD, F fullscreen, G god mode, ` debug.</p>
+        <p class="settings-help"><b>Mobile:</b> Drag left side to fly, swipe right side to look. Long press toggles HUD, double tap toggles fullscreen.</p>
+        <p class="settings-help"><b>Gamepad (Xbox / PS):</b> Left stick/D-pad fly, right stick look, RT/R2 or A/Cross up, LT/L2 or B/Circle down, RB/R1 boost, LB/L1 slow, Y/Triangle HUD, X/Square fullscreen, View/Share god mode.</p>
+      </section>
+
+      <button id="settings-modal-close" class="help-modal-close" type="button">Close [ESC]</button>
     </div>
   </div>
 </body>

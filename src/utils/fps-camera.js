@@ -34,6 +34,18 @@ const sensitivity = 0.002;
  */
 let mainCamera;
 
+/**
+ * Checks whether any modal dialog is currently visible.
+ * @returns {boolean} True when About or Settings modal is open.
+ */
+function isAnyModalOpen() {
+  const helpModal = document.getElementById('help-modal');
+  const settingsModal = document.getElementById('settings-modal');
+  const helpOpen = helpModal && !helpModal.classList.contains('hidden');
+  const settingsOpen = settingsModal && !settingsModal.classList.contains('hidden');
+  return Boolean(helpOpen || settingsOpen);
+}
+
 export function setupFPSCamera(camera, domElement) {
   mainCamera = camera;
   // Extract initial rotation
@@ -45,11 +57,16 @@ export function setupFPSCamera(camera, domElement) {
   // Request pointer lock on click
   domElement.addEventListener('click', (event) => {
     // Ignore clicks on UI elements
-    if (event.target.closest('a') || event.target.closest('button') || event.target.closest('.help-modal-content')) return;
-    
-    // Ignore if modal is open
-    const helpModal = document.getElementById('help-modal');
-    if (helpModal && !helpModal.classList.contains('hidden')) return;
+    if (
+      event.target.closest('a') ||
+      event.target.closest('button') ||
+      event.target.closest('input') ||
+      event.target.closest('.help-modal-content') ||
+      event.target.closest('.settings-modal-content')
+    ) return;
+
+    // Ignore if any modal is open
+    if (isAnyModalOpen()) return;
 
     if (!isLocked) {
       domElement.requestPointerLock();
@@ -70,6 +87,7 @@ export function setupFPSCamera(camera, domElement) {
   });
 
   document.addEventListener('keydown', (event) => {
+    if (isAnyModalOpen()) return;
     const key = event.key.toLowerCase();
     if (key === 'w') keys.w = true;
     if (key === 'a') keys.a = true;
