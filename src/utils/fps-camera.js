@@ -11,6 +11,7 @@ export function setMobileActive(active) {
 }
 
 const _dir = new THREE.Vector3();
+const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
 export const keys = {
   w: false,
@@ -97,38 +98,73 @@ export function setupFPSCamera(camera, domElement) {
 export function updateFPSCamera(deltaTime, camera) {
   if (!isLocked && !isMobileActive) return;
 
-  // Cap deltaTime to avoid massive jumps during lag spikes
-  const dt = Math.min(deltaTime / 1000, 0.1);
-  const currentSpeed = speed * dt;
+  let moveX = 0;
+  let moveY = 0;
+  let moveZ = 0;
 
-  const direction = _dir;
-  direction.set(0, 0, 0);
+  if (keys.w) moveZ -= 1;
+  if (keys.s) moveZ += 1;
+  if (keys.a) moveX -= 1;
+  if (keys.d) moveX += 1;
+  if (keys.space) moveY += 1;
+  if (keys.shift) moveY -= 1;
 
-  if (keys.w) direction.z -= 1;
-  if (keys.s) direction.z += 1;
-  if (keys.a) direction.x -= 1;
-  if (keys.d) direction.x += 1;
-  if (keys.space) direction.y += 1;
-  if (keys.shift) direction.y -= 1;
-
-  if (direction.lengthSq() > 0) {
-    direction.normalize();
-    camera.translateX(direction.x * currentSpeed);
-    camera.translateY(direction.y * currentSpeed);
-    camera.translateZ(direction.z * currentSpeed);
-  }
+  moveCamera(camera, moveX, moveY, moveZ, deltaTime, 1);
 }
 
-export function simulateMouseMove(movementX, movementY) {
+/**
+ * Translates the camera along its local axes with analog-safe clamping.
+ * Vectors longer than 1 are normalized so diagonals never move faster.
+ * @param {THREE.Camera} camera The camera to move
+ * @param {number} moveX Local right/left input (-1 to 1)
+ * @param {number} moveY Local up/down input (-1 to 1)
+ * @param {number} moveZ Local backward/forward input (-1 to 1)
+ * @param {number} deltaTime Time elapsed since last frame in milliseconds
+ * @param {number} [speedMultiplier=1] Optional multiplier for boost/slow movement
+ * @returns {void}
+ */
+export function moveCamera(camera, moveX, moveY, moveZ, deltaTime, speedMultiplier = 1) {
+  const dt = Math.min(deltaTime / 1000, 0.1);
+  const currentSpeed = speed * speedMultiplier * dt;
+
+  _dir.set(moveX, moveY, moveZ);
+  const lenSq = _dir.lengthSq();
+  if (lenSq === 0) return;
+
+  if (lenSq > 1) {
+    _dir.divideScalar(Math.sqrt(lenSq));
+  }
+
+  camera.translateX(_dir.x * currentSpeed);
+  camera.translateY(_dir.y * currentSpeed);
+  camera.translateZ(_dir.z * currentSpeed);
+}
+
+/**
+ * Rotates the main camera by raw angular deltas in radians.
+ * @param {number} deltaYaw Horizontal rotation delta (positive turns right)
+ * @param {number} deltaPitch Vertical rotation delta (positive looks down)
+ * @returns {void}
+ */
+export function rotateCamera(deltaYaw, deltaPitch) {
   if (!mainCamera) return;
 
-  yaw -= movementX * sensitivity;
-  pitch -= movementY * sensitivity;
+  yaw -= deltaYaw;
+  pitch -= deltaPitch;
 
-  // Constrain pitch to avoid flipping over
   const maxPitch = Math.PI / 2 - 0.01;
   pitch = Math.max(-maxPitch, Math.min(maxPitch, pitch));
 
-  const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
-  mainCamera.quaternion.setFromEuler(euler);
+  _euler.set(pitch, yaw, 0, 'YXZ');
+  mainCamera.quaternion.setFromEuler(_euler);
+}
+
+/**
+ * Applies pixel-based mouse look movement to the main camera.
+ * @param {number} movementX Horizontal mouse movement delta in pixels
+ * @param {number} movementY Vertical mouse movement delta in pixels
+ * @returns {void}
+ */
+export function simulateMouseMove(movementX, movementY) {
+  rotateCamera(movementX * sensitivity, movementY * sensitivity);
 }

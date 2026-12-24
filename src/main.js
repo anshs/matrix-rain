@@ -7,6 +7,7 @@ import { getAspect, onResize } from './utils/viewport.js';
 import { enableFrustumDebug, disableFrustumDebug, updateFrustumDebug } from './utils/debug-frustum.js';
 import { setupFPSCamera, updateFPSCamera } from './utils/fps-camera.js';
 import { setupMobileControls } from './utils/mobile-controls.js';
+import { setupGamepadControls } from './utils/gamepad-controls.js';
 import './style.css';
 
 // Scene, Camera, Renderer Setup
@@ -36,6 +37,15 @@ setupFPSCamera(camera, document.body);
 
 // Setup Mobile Controls (will only activate if touch is supported)
 setupMobileControls();
+
+// Setup Gamepad Controls (Xbox / PlayStation via W3C Gamepad API)
+const { update: updateGamepad } = setupGamepadControls(camera, {
+  onToggleHUD: toggleHUD,
+  onToggleFullscreen: toggleFullscreen,
+  onToggleGodMode: toggleGodMode,
+  onToggleHelp: toggleHelpModal,
+  onCloseHelp: closeHelpModal,
+});
 
 // Setup FPS counter
 setupFPS();
@@ -152,8 +162,9 @@ function animate(now) {
   // Update FPS counter
   updateFPS(now);
 
-  // Update FPS Camera BEFORE frustum checks and rain updates
+  // Update FPS Camera and Gamepad BEFORE frustum checks and rain updates
   updateFPSCamera(deltaTime, camera);
+  updateGamepad(deltaTime);
   camera.updateMatrixWorld();
   camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
 
@@ -241,6 +252,30 @@ function toggleHUD() {
   }
 }
 
+function toggleGodMode() {
+  if (distractionsHidden) return;
+  activeCamera = activeCamera === camera ? godCamera : camera;
+  if (activeCamera === godCamera || debugVisible) {
+    enableFrustumDebug(scene, camera, getMesh());
+  } else {
+    disableFrustumDebug(scene);
+  }
+}
+
+function toggleHelpModal() {
+  const modal = document.getElementById('help-modal');
+  if (modal) modal.classList.toggle('hidden');
+}
+
+function closeHelpModal() {
+  const modal = document.getElementById('help-modal');
+  if (modal && !modal.classList.contains('hidden')) {
+    modal.classList.add('hidden');
+    return true;
+  }
+  return false;
+}
+
 window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
 
@@ -257,24 +292,12 @@ window.addEventListener('keydown', (e) => {
     }
   }
 
-  if (key === 'g' && !distractionsHidden) {
-    activeCamera = activeCamera === camera ? godCamera : camera;
-    if (activeCamera === godCamera || debugVisible) {
-      enableFrustumDebug(scene, camera, getMesh());
-    } else {
-      disableFrustumDebug(scene);
-    }
-  }
+  if (key === 'g') toggleGodMode();
 
   if (key === 'f') toggleFullscreen();
   if (key === 'h') toggleHUD();
 
-  if (e.key === 'Escape') {
-    const helpModal = document.getElementById('help-modal');
-    if (helpModal && !helpModal.classList.contains('hidden')) {
-      helpModal.classList.add('hidden');
-    }
-  }
+  if (e.key === 'Escape') closeHelpModal();
 });
 
 /* ========= MOBILE TOUCH GESTURES ========= */
